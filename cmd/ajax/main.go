@@ -17,9 +17,10 @@ import (
 	"github.com/mevarx/ajax/internal/policy"
 	"github.com/mevarx/ajax/internal/review"
 	"github.com/mevarx/ajax/internal/sarif"
+	"github.com/mevarx/ajax/internal/staged"
 )
 
-const usage = "Usage: ajax gate (--staged | --base FULL_SHA --head FULL_SHA) [--format text|json|sarif] [--policy FILE] [--advisories FILE]\n       ajax swarm [collect] --staged\n       ajax ai-review (--staged | --base FULL_SHA --head FULL_SHA) --endpoint URL --model NAME\n       ajax mcp [--endpoint URL --model NAME]\n       ajax version"
+const usage = "Usage: ajax gate (--staged | --base FULL_SHA --head FULL_SHA) [--format text|json|sarif] [--policy FILE] [--advisories FILE]\n       ajax swarm [collect] --staged\n       ajax ai-review (--staged | --base FULL_SHA --head FULL_SHA) --endpoint URL --model NAME\n       ajax mcp [--endpoint URL --model NAME]\n       ajax version\n       ajax doctor"
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "mcp" {
@@ -88,6 +89,22 @@ func serveWithAI(ctx context.Context, dir string, in io.Reader, out io.Writer, c
 func run(ctx context.Context, dir string, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
 		fmt.Fprintln(stdout, usage)
+		return 0
+	}
+	if len(args) == 1 && args[0] == "doctor" {
+		ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		reader, err := staged.Open(dir)
+		if err == nil {
+			_, err = reader.Capture(ctx)
+		}
+		ready := err == nil
+		if json.NewEncoder(stdout).Encode(struct {
+			Version string `json:"version"`
+			Ready   bool   `json:"snapshot_ready"`
+		}{mcp.Version, ready}) != nil || !ready {
+			return 2
+		}
 		return 0
 	}
 	if len(args) == 1 && args[0] == "version" {
