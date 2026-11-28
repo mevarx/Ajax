@@ -229,7 +229,7 @@ func checkMCPCommand(command, args *jsonNode, c *collector) error {
 	// Scan both the array form and tokens already present in the command string.
 	// A runner with a suspicious inline invocation is reported as a runner even
 	// when its args array is empty; known shell wrappers are reported separately.
-	if packageRunnerCommands[executable] && ((len(fields) > 1 && !(executable == "npm" && fields[1] == "install")) || (len(fields) == 1 && (executable == "npx" || executable == "uvx" || executable == "pipx"))) {
+	if packageRunnerCommands[executable] && ((len(fields) > 1 && !(executable == "npm" && fields[1] == "install")) || len(fields) == 1) {
 		if err := c.add(ruleAgentPackageRunner, command.line); err != nil {
 			return err
 		}
@@ -584,7 +584,12 @@ func executableBase(command string) string {
 		command = command[index+1:]
 	}
 	command = strings.ToLower(command)
-	return strings.TrimSuffix(command, ".exe")
+	for _, suffix := range []string{".exe", ".cmd", ".bat"} {
+		if strings.HasSuffix(command, suffix) {
+			return strings.TrimSuffix(command, suffix)
+		}
+	}
+	return command
 }
 
 func knownExecutable(name string) bool {
@@ -595,6 +600,7 @@ func knownExecutable(name string) bool {
 var shellCommands = map[string]bool{
 	"sh": true, "bash": true, "zsh": true, "dash": true, "ksh": true, "fish": true,
 	"cmd": true, "powershell": true, "pwsh": true,
+	"env": true, "nice": true, "timeout": true, "sudo": true,
 }
 
 var downloadCommands = map[string]bool{

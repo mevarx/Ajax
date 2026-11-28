@@ -159,7 +159,8 @@ write("upper_base.json", report(base_commit=BASE.upper()))
 write("unknown_verdict.json", report(verdict="clean"))
 write("unknown_member.json", report(reasons=[]))
 write("unknown_finding_member.json", report(findings=[dict(FINDING, severity="high")]))
-write("bad_line.json", report(findings=[dict(FINDING, line=0)]))
+write("bad_line.json", report(findings=[dict(FINDING, line=-1)]))
+write("path_finding.json", report(verdict="blocked", findings=[dict(FINDING, rule="secrets.github-token-format", path="[redacted].txt", line=0)]))
 write("absolute_path.json", report(findings=[dict(FINDING, path="/etc/passwd")]))
 write("traversal_path.json", report(findings=[dict(FINDING, path="../outside.txt")]))
 write("backslash_path.json", report(findings=[dict(FINDING, path="src\\app.go")]))
@@ -222,6 +223,7 @@ check_report "reject unsupported verdict" 2 unknown_verdict.json
 check_report "reject unknown report member" 2 unknown_member.json
 check_report "reject unknown finding member" 2 unknown_finding_member.json
 check_report "reject negative line number" 2 bad_line.json
+check_report "accept path-only token finding" 1 path_finding.json
 check_report "reject absolute path" 2 absolute_path.json
 check_report "reject path traversal" 2 traversal_path.json
 check_report "reject backslash path" 2 backslash_path.json

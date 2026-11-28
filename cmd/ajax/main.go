@@ -130,10 +130,6 @@ func run(ctx context.Context, dir string, args []string, stdout, stderr io.Write
 	case "sarif":
 		data := sarif.Input{Verdict: report.Verdict, SnapshotID: report.SnapshotID}
 		for _, f := range report.Findings {
-			f.Disposition = "blocking"
-			if current.Allows(f.Rule, f.Path, time.Now().UTC()) {
-				f.Disposition = "excepted"
-			}
 			if f.Disposition == "blocking" {
 				data.Findings = append(data.Findings, sarif.Finding{Rule: f.Rule, Path: f.Path, Line: f.Line, Remediation: f.Remediation})
 			}

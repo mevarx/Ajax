@@ -210,8 +210,8 @@ def validate_report(report: object, base: str, head: str) -> dict[str, object]:
         _relative_path(finding["path"], f"{where}.path")
         line = finding["line"]
         _require(
-            isinstance(line, int) and not isinstance(line, bool) and line >= 1,
-            f"{where}.line must be a positive integer",
+            isinstance(line, int) and not isinstance(line, bool) and (line > 0 or (line == 0 and finding["rule"] == "secrets.github-token-format")),
+            f"{where}.line must be positive or zero for a token path finding",
         )
         _text(finding["remediation"], f"{where}.remediation")
         _require(finding["disposition"] in DISPOSITIONS, f"{where}.disposition is not supported")

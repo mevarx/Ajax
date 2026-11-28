@@ -179,23 +179,23 @@ func Evaluate(ctx context.Context, dir, base, head string, policy policy.Policy,
 			return report
 		}
 	}
-	if report.Scope == "range" && len(snap.Message) > 0 {
+	if report.Scope == "range" {
 		path := "(commit message)"
-		for _, match := range secretMatches(snap.Message) {
-			if len(report.Findings) >= maxFindings {
-				report.Error = "finding limit reached"
-				return report
+		for _, message := range snap.Messages {
+			for _, match := range secretMatches(message) {
+				if len(report.Findings) >= maxFindings {
+					report.Error = "finding limit reached"
+					return report
+				}
+				disposition := "blocking"
+				if policy.Allows("secrets.commit-message", path, now) {
+					disposition = "excepted"
+				}
+				report.Findings = append(report.Findings, Finding{Rule: "secrets.commit-message", Path: path, Line: match.line, Disposition: disposition, Remediation: "Remove the credential from the commit message. If real, revoke it and rotate access."})
 			}
-			report.Findings = append(report.Findings, Finding{Rule: "secrets.commit-message", Path: path, Line: match.line, Remediation: match.remediation})
 		}
 	}
-	for i := range report.Findings {
-		f := &report.Findings[i]
-		f.Disposition = "blocking"
-		if policy.Allows(f.Rule, f.Path, now) {
-			f.Disposition = "excepted"
-		}
-	}
+
 	if ctx.Err() != nil {
 		report.Error = "review timed out or was cancelled"
 		return report

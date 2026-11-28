@@ -31,6 +31,7 @@ func TestGateChecksCommitMessageForRange(t *testing.T) {
 	writeFixture(t, dir, "plain.txt", "changed\n")
 	gitFixture(t, dir, "add", "--", "plain.txt")
 	gitFixture(t, dir, "commit", "-qm", "credential "+token)
+	gitFixture(t, dir, "commit", "--allow-empty", "-qm", "clean head")
 	head := gitFixture(t, dir, "rev-parse", "HEAD")
 	data, code := runGate(t, dir, "gate", "--base", base, "--head", head, "--format", "json")
 	if code != 1 || !strings.Contains(string(data), "secrets.commit-message") || !strings.Contains(string(data), "plain.txt") {

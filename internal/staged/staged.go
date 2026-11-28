@@ -29,7 +29,7 @@ type Change struct {
 type Snapshot struct {
 	ID            string
 	Changes       []Change
-	Message       []byte
+	Messages      [][]byte
 	MessageDigest string
 }
 
@@ -66,16 +66,26 @@ func (r Reader) CaptureRange(ctx context.Context, base, head string) (Snapshot, 
 	if err != nil {
 		return snap, err
 	}
-	message, err := r.run(ctx, MaxBlob, nil, "show", "-s", "--no-show-signature", "--format=%B", head, "--")
-	if err != nil {
-		return Snapshot{}, errors.New("cannot read commit message")
+	shallow, err := r.run(ctx, 32, nil, "rev-parse", "--is-shallow-repository")
+	if err != nil || string(bytes.TrimSpace(shallow)) != "false" {
+		return Snapshot{}, errors.New("range review requires complete Git history; fetch the full history and retry")
 	}
-	snap.Message = message
+	// Git's NUL record separator keeps messages from forming a single synthetic
+	// credential across two commits. The output cap fails closed on large ranges.
+	raw, err := r.run(ctx, MaxBlob, nil, "log", "-z", "--no-notes", "--no-show-signature", "--format=%B", base+".."+head, "--")
+	if err != nil {
+		return Snapshot{}, errors.New("cannot read bounded range commit messages")
+	}
+	if len(raw) > 0 {
+		if raw[len(raw)-1] != 0 {
+			return Snapshot{}, errors.New("truncated range commit messages")
+		}
+		snap.Messages = bytes.Split(raw[:len(raw)-1], []byte{0})
+	}
 	digest := sha256.New()
-	io.WriteString(digest, "ajax-snapshot-v3\x00range\x00"+base+"\x00"+head+"\x00")
-	io.WriteString(digest, snap.ID)
-	io.WriteString(digest, "\x00ajax-message-v1\x00")
-	digest.Write(message)
+	io.WriteString(digest, "ajax-snapshot-v4\x00range\x00"+snap.ID+"\x00")
+	io.WriteString(digest, "ajax-range-messages-v1\x00")
+	digest.Write(raw)
 	snap.ID = hex.EncodeToString(digest.Sum(nil))
 	snap.MessageDigest = snap.ID
 	return snap, nil

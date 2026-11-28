@@ -63,7 +63,7 @@ jobs:
           # never checked out.
           ref: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
           path: trusted-base
-          fetch-depth: 1
+          fetch-depth: 0
           # Needed only for the object fetch below; removed in that same step.
           persist-credentials: true
           clean: true
@@ -97,10 +97,10 @@ jobs:
               # queue refs themselves if the server refuses a requested id.
               if ! git -C trusted-base -c core.hooksPath=/dev/null -c core.fsmonitor=false \
                 --no-replace-objects fetch --no-tags --no-write-fetch-head --no-auto-gc \
-                --depth=1 origin "+${HEAD_SHA}:refs/ajax/candidate" 2>/dev/null; then
+                origin "+${HEAD_SHA}:refs/ajax/candidate" 2>/dev/null; then
                 git -C trusted-base -c core.hooksPath=/dev/null -c core.fsmonitor=false \
                   --no-replace-objects fetch --no-tags --no-write-fetch-head --no-auto-gc \
-                  --depth=1 origin "+refs/heads/gh-readonly-queue/*:refs/ajax/queue/*" ||
+                  origin "+refs/heads/gh-readonly-queue/*:refs/ajax/queue/*" ||
                   fail "cannot fetch merge-group objects"
                 git -C trusted-base update-ref refs/ajax/candidate "$HEAD_SHA" ||
                   fail "the merge-group head commit was not fetched"
@@ -114,7 +114,7 @@ jobs:
           if [ -n "$refspec" ]; then
             git -C trusted-base -c core.hooksPath=/dev/null -c core.fsmonitor=false \
               --no-replace-objects fetch --no-tags --no-write-fetch-head --no-auto-gc \
-              --depth=1 origin "$refspec"
+              origin "$refspec"
           fi
           [ "$(git -C trusted-base rev-parse refs/ajax/candidate)" = "$HEAD_SHA" ] ||
             fail "the fetched candidate did not match the event head commit"

@@ -225,7 +225,7 @@ pwsh -NoProfile -File scripts/ci/verify.ps1
 bash scripts/ci/tests/run-tests.sh
 ```
 
-`verify.sh` and `verify.ps1` refuse to run with a Go older than 1.25, set
+`verify.sh` and `verify.ps1` refuse to run with a Go older than 1.26, set
 `GOTOOLCHAIN=local` so a missing toolchain fails loudly instead of downloading
 one, and fail on any unformatted Go file. They are contributor tooling; neither
 is loaded from a trusted revision.

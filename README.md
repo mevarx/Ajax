@@ -18,7 +18,7 @@ ajax gate --staged --format json
 ajax gate --base "$BASE_SHA" --head "$HEAD_SHA" --format sarif
 ```
 
-Commit IDs must be full lowercase hashes of local commit objects. For optional pre-commit feedback, call `ajax gate --staged` from an existing hook and propagate its exit status; Ajax does not install hooks. Local hooks can be bypassed. See [the CI guide](docs/github-ci.md) for the trusted-base workflow and repository settings needed for enforcement.
+Commit IDs must be full lowercase hashes of local commit objects. Range review requires a non-shallow repository and checks commit messages reachable from head but not base. It compares file contents at the two endpoints; it does not scan intermediate file versions. For optional pre-commit feedback, call `ajax gate --staged` from an existing hook and propagate its exit status; Ajax does not install hooks. Local hooks can be bypassed. See [the CI guide](docs/github-ci.md) for the trusted-base workflow and repository settings needed for enforcement.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -28,7 +28,7 @@ Commit IDs must be full lowercase hashes of local commit objects. For optional p
 
 ## What it checks
 
-- **Secrets:** Newly added GitHub token-shaped text in file contents, file names, and range-review commit messages, plus PEM private-key blocks, including common PKCS#8, RSA, EC, DSA and OpenSSH forms. Ajax compares occurrences per path against the baseline: unchanged private keys are not reported as new, but replacements are. Public keys and certificates are not matched. Reports give the location, not the key or token. No credential verification is performed.
+- **Secrets:** Newly added GitHub token-shaped text in file contents, file names, and range-review commit messages, plus PEM private-key blocks, including common PKCS#8, RSA, EC, DSA and OpenSSH forms. Ajax compares occurrences per path against the baseline: unchanged private keys are not reported as new, but replacements are. Public keys and certificates are not matched. Reports give the location, not the key or token. Private-key detection covers standalone PEM blocks; escaped keys embedded in strings are not currently checked. No credential verification is performed.
 - **Go dependencies:** `go.mod` hygiene and `go.sum` structure. Changed dependency manifests require an operator-trusted advisory snapshot for exact-version matching. This is not a reachable-code, full dependency-graph, or toolchain scan.
 - **GitHub Actions and agent configuration:** Reviews supported changed manifests for rules such as unpinned external actions, wide workflow permissions, shell-backed MCP launchers, and broad agent permissions. Config rules evaluate the whole changed file, including inherited settings. A rename is a deletion plus addition.
 
