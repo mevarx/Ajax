@@ -112,6 +112,16 @@ and do not repeat one if the user pastes it.
 
 ## Native analyst swarm (staged changes, opt-in)
 
+For an explicit GitHub Actions `write-all` review, use
+`ajax swarm --staged --focus=actions-write-all` and collect with
+`ajax swarm collect --staged --focus=actions-write-all`. Assign one child to
+workflow scope and one to job scope when both packets have files. Send only
+its `packet_id`, `focus`, and per-file `file` and `lines` fields; omit paths.
+Blank lines preserve source positions. Cite only `permissions: write-all`.
+This profile is not a full workflow audit. Apply the same provider and
+isolation requirements below. The Hermes smoke setup is delegation-only;
+do not assume a normal `delegate_task` call is tool-free.
+
 This is separate from `ai_review`. The parent harness, not Ajax, owns delegation.
 Use a trusted installed `ajax swarm --staged` only on an explicit swarm request.
 Check that sending redacted source to the configured model provider is permitted;

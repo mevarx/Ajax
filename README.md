@@ -16,7 +16,7 @@ go install ./cmd/ajax
 
 Check the installed version with `ajax version`. From the intended Git working tree, `ajax doctor` reports whether snapshot capture works; it does not scan for findings or test a host connection.
 
-For an explicitly authorized advisory handoff, `ajax swarm --staged` prepares bounded source packets. Only share them with an approved provider and isolated, tool-free workers. `ajax swarm collect --staged` reads replies on stdin and reports missing coverage as partial. Neither command launches agents or proves tool isolation.
+For a focused advisory swarm, `ajax swarm --staged --focus=actions-write-all` prepares separate workflow- and job-level packets for overly broad GitHub Actions permissions. See the [native Hermes smoke test and handoff](docs/actions-permissions-swarm.md). The deterministic gate does not depend on agent replies.
 
 Run from the Git working tree to review. On Windows the executable is `ajax.exe`.
 

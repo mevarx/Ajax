@@ -37,7 +37,7 @@ sharing those details, and revoke any exposed credential independently.
 |---|---|
 | CLI staged/range gate | Supported; tested locally |
 | Read-only stdio MCP | Exercised through an installed Hermes plugin in a scratch home |
-| Hermes native analyst swarm | Unverified; uses an optional CLI handoff, not plugin tools |
+| Hermes native analyst swarm | [Two-worker `actions-write-all` smoke test](docs/actions-permissions-swarm.md) passed with a delegation-only parent, no callable child tools, and a loopback model fixture. Regular desktop/plugin isolation and live-model accuracy are not verified. |
 | Other harness packages | Manifests present; native host execution not re-verified here |
 
 ## Dependency reporting
