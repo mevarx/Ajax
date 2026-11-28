@@ -68,8 +68,8 @@ func TestCanonicalPackage(t *testing.T) {
 	if server.Type != "stdio" || server.Command != "ajax" || len(server.Args) != 1 || server.Args[0] != "mcp" {
 		t.Fatalf("root server entry: %+v", server)
 	}
-	if server.Env != nil || server.CWD != "" {
-		t.Fatalf("portable mcp.json must not carry env or cwd: %+v", server)
+	if len(server.Env) != 1 || server.Env["AJAX_WORKSPACE"] != "${workspaceFolder}" || server.CWD != "" {
+		t.Fatalf("portable mcp.json must bind only the workspace placeholder: %+v", server)
 	}
 
 	skill, err := os.ReadFile(filepath.Join("..", "skills", "ajax", "SKILL.md"))
