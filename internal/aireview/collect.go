@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"strings"
 )
 
 const replyBudget = 32 << 10
@@ -14,12 +13,12 @@ const replyBudget = 32 << 10
 var invalidReply = errors.New("invalid swarm result or citation for current snapshot")
 
 // CollectSwarm takes untrusted worker replies, never a caller-supplied evidence bundle.
-func CollectSwarm(ctx context.Context, dir string, in io.Reader) (Report, error) {
+func CollectSwarm(ctx context.Context, dir, focus string, in io.Reader) (Report, error) {
 	raw, err := io.ReadAll(io.LimitReader(in, replyBudget+1))
 	if err != nil || len(raw) > replyBudget {
 		return Report{}, invalidReply
 	}
-	b, err := PrepareSwarm(ctx, dir)
+	b, err := PrepareSwarm(ctx, dir, focus)
 	if err != nil {
 		return Report{}, err
 	}
@@ -55,7 +54,7 @@ func collect(b Bundle, raw []byte) (Report, error) {
 		}
 		byID[r.Packet] = r
 	}
-	out := Report{SchemaVersion: 1, Scope: "staged", Status: "complete", SnapshotID: b.Snapshot}
+	out := Report{SchemaVersion: 1, Scope: "staged", Status: "complete", SnapshotID: b.Snapshot, Focus: b.Focus}
 	for i, p := range b.Packets {
 		r, ok := byID[p.ID]
 		delete(byID, p.ID)
@@ -83,10 +82,14 @@ func collect(b Bundle, raw []byte) (Report, error) {
 				}
 				seen[c] = true
 				f := p.Files[c.File-1]
-				if c.Line < 1 || c.Line > len(f.Lines) || f.Lines[c.Line-1] == "[redacted]" || strings.TrimSpace(f.Lines[c.Line-1]) == "" {
+				if c.Line < 1 || c.Line > len(f.Lines) {
 					return Report{}, invalidReply
 				}
-				w.Findings = append(w.Findings, Finding{Code: roles[i].code, Path: f.Path, Line: c.Line, Recommendation: roles[i].action})
+				code, recommendation, valid := swarmFinding(b, i, f.Lines[c.Line-1])
+				if !valid {
+					return Report{}, invalidReply
+				}
+				w.Findings = append(w.Findings, Finding{Code: code, Path: f.Path, Line: c.Line, Recommendation: recommendation})
 			}
 		}
 		if w.Status == "missing" || w.Status == "partial" {

@@ -3,14 +3,16 @@ package aireview
 import (
 	"context"
 	"errors"
-	"github.com/mevarx/ajax/internal/staged"
 	"time"
+
+	"github.com/mevarx/ajax/internal/staged"
 )
 
 // Bundle contains advisory input for a native harness, not worker results.
 type Bundle struct {
 	Version  int      `json:"schema_version"`
 	Snapshot string   `json:"snapshot_id"`
+	Focus    string   `json:"focus,omitempty"`
 	Packets  []Packet `json:"packets"`
 }
 
@@ -23,7 +25,10 @@ type Packet struct {
 	Files   []evidence `json:"files"`
 }
 
-func PrepareSwarm(ctx context.Context, dir string) (Bundle, error) {
+func PrepareSwarm(ctx context.Context, dir, focus string) (Bundle, error) {
+	if focus != "" && focus != ActionsWriteAll {
+		return Bundle{}, errors.New("unknown swarm focus")
+	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	r, err := staged.Open(dir)
@@ -34,12 +39,22 @@ func PrepareSwarm(ctx context.Context, dir string) (Bundle, error) {
 	if err != nil {
 		return Bundle{}, err
 	}
-	files, omitted := collectEvidence(ctx, r, snap)
+	out := Bundle{Version: 1, Snapshot: snap.ID, Focus: focus}
+	if focus == ActionsWriteAll {
+		out.Packets = actionsPermissions(ctx, r, snap)
+	} else {
+		out.Packets = generalPackets(ctx, r, snap)
+	}
 	current, err := r.Capture(ctx)
 	if err != nil || current.ID != snap.ID {
 		return Bundle{}, errors.New("snapshot changed")
 	}
-	out := Bundle{Version: 1, Snapshot: snap.ID}
+	return out, nil
+}
+
+func generalPackets(ctx context.Context, r staged.Reader, snap staged.Snapshot) []Packet {
+	files, omitted := collectEvidence(ctx, r, snap)
+	var out []Packet
 	for i, role := range roles {
 		status := "ready"
 		if omitted[i] > 0 {
@@ -50,7 +65,7 @@ func PrepareSwarm(ctx context.Context, dir string) (Bundle, error) {
 		if files[i] == nil {
 			files[i] = []evidence{}
 		}
-		out.Packets = append(out.Packets, Packet{ID: "v1:" + snap.ID + ":" + role.name, Role: role.name, Focus: role.focus, Status: status, Omitted: omitted[i], Files: files[i]})
+		out = append(out, Packet{ID: "v1:" + snap.ID + ":" + role.name, Role: role.name, Focus: role.focus, Status: status, Omitted: omitted[i], Files: files[i]})
 	}
-	return out, nil
+	return out
 }

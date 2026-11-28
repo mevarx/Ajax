@@ -20,7 +20,7 @@ import (
 	"github.com/mevarx/ajax/internal/staged"
 )
 
-const usage = "Usage: ajax gate (--staged | --base FULL_SHA --head FULL_SHA) [--format text|json|sarif] [--policy FILE] [--advisories FILE]\n       ajax swarm [collect] --staged\n       ajax ai-review (--staged | --base FULL_SHA --head FULL_SHA) --endpoint URL --model NAME\n       ajax mcp [--endpoint URL --model NAME]\n       ajax version\n       ajax doctor"
+const usage = "Usage: ajax gate (--staged | --base FULL_SHA --head FULL_SHA) [--format text|json|sarif] [--policy FILE] [--advisories FILE]\n       ajax swarm [collect] --staged [--focus=actions-write-all]\n       ajax ai-review (--staged | --base FULL_SHA --head FULL_SHA) --endpoint URL --model NAME\n       ajax mcp [--endpoint URL --model NAME]\n       ajax version\n       ajax doctor"
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "mcp" {
@@ -47,8 +47,13 @@ func main() {
 		}
 		return
 	}
-	if len(os.Args) == 4 && os.Args[1] == "swarm" && os.Args[2] == "collect" && os.Args[3] == "--staged" {
-		r, err := aireview.CollectSwarm(context.Background(), ".", os.Stdin)
+	if len(os.Args) >= 3 && os.Args[1] == "swarm" && os.Args[2] == "collect" {
+		focus, ok := swarmFocus(os.Args[3:])
+		if !ok {
+			fmt.Fprintln(os.Stderr, usage)
+			os.Exit(2)
+		}
+		r, err := aireview.CollectSwarm(context.Background(), ".", focus, os.Stdin)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "ajax: invalid results or staged evidence unavailable")
 			os.Exit(2)
@@ -126,8 +131,13 @@ func run(ctx context.Context, dir string, args []string, stdout, stderr io.Write
 		fmt.Fprintln(stdout, "ajax "+mcp.Version)
 		return 0
 	}
-	if len(args) == 2 && args[0] == "swarm" && args[1] == "--staged" {
-		bundle, err := aireview.PrepareSwarm(ctx, dir)
+	if len(args) > 0 && args[0] == "swarm" {
+		focus, ok := swarmFocus(args[1:])
+		if !ok {
+			fmt.Fprintln(stderr, usage)
+			return 2
+		}
+		bundle, err := aireview.PrepareSwarm(ctx, dir, focus)
 		if err != nil {
 			fmt.Fprintln(stderr, "ajax: cannot prepare a stable staged snapshot")
 			return 2
@@ -270,4 +280,14 @@ func runAI(ctx context.Context, dir string, args []string, stdout, stderr io.Wri
 		return 2
 	}
 	return 0
+}
+
+func swarmFocus(args []string) (string, bool) {
+	if len(args) == 1 && args[0] == "--staged" {
+		return "", true
+	}
+	if len(args) == 2 && args[0] == "--staged" && args[1] == "--focus="+aireview.ActionsWriteAll {
+		return aireview.ActionsWriteAll, true
+	}
+	return "", false
 }

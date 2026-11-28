@@ -50,6 +50,7 @@ type Report struct {
 	Scope         string   `json:"scope"`
 	Workers       []Worker `json:"workers"`
 	Reason        string   `json:"reason,omitempty"`
+	Focus         string   `json:"focus,omitempty"`
 }
 type Worker struct {
 	Role         string    `json:"role"`
