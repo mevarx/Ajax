@@ -1,0 +1,93 @@
+# Contributor CI: build, vet, and test Ajax on every supported platform.
+#
+# THIS IS NOT THE ENFORCEMENT GATE. It runs the pull request's own code (the
+# checkout defaults to the pull request's merge ref), so a pull request can
+# change what runs here. Treat a green run as developer feedback about the
+# project, never as a security verdict. The enforcement check is
+# .github/workflows/ajax-gate.yml; the difference is explained in
+# docs/github-ci.md.
+#
+# No secrets, no write permissions, no cache writes.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: build-test (${{ matrix.os }}, go ${{ matrix.go }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+        go: ["1.25.14", "1.26.11"]
+    steps:
+      - name: Check out the candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Go ${{ matrix.go }}
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ matrix.go }}
+          check-latest: false
+          cache: false
+
+      - name: Verify (Linux and macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: bash scripts/ci/verify.sh
+
+      - name: Verify (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/ci/verify.ps1
+
+  race:
+    name: race (ubuntu-24.04, go 1.26.11)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out the candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Go 1.26.11
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.26.11"
+          check-latest: false
+          cache: false
+
+      - name: Verify with the race detector
+        shell: bash
+        run: bash scripts/ci/verify.sh --race
+
+  scripts:
+    name: scripts (ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test the CI scripts and the report contract
+        shell: bash
+        run: bash scripts/ci/tests/run-tests.sh

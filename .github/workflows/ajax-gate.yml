@@ -1,0 +1,180 @@
+# Ajax enforcement gate: evaluate the exact base and candidate Git objects.
+#
+# Read docs/github-ci.md before changing this file. The short version:
+#
+#   * The verdict comes only from trusted inputs. Ajax is built from the base
+#     revision, and the report is validated by the base copy of
+#     scripts/ci/gate_report_check.py and scripts/ci/trusted-gate.sh.
+#   * The candidate is fetched as Git objects and never checked out, built,
+#     interpreted, or executed.
+#   * The token is read-only (`contents: read`). No repository secrets, no
+#     code-scanning upload, no cache writes.
+#   * Every action is pinned to a full commit SHA.
+#   * Any condition the workflow cannot prove is treated as incomplete (exit 2),
+#     which fails the job. A pass requires a validated report for exactly the
+#     requested base and head commits.
+#
+# ENFORCEMENT CAVEAT: `pull_request` runs the workflow file from the pull
+# request's merge ref, so a pull request can edit the workflow that produces its
+# own check. This file cannot make itself tamper-proof, and a green check here
+# is not a remote attestation. Enforcement depends on a branch ruleset that
+# requires the `ajax-gate` check and requires review of `.github/workflows/**`.
+# See "Enforcement caveats" in docs/github-ci.md.
+name: ajax-gate
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+  merge_group:
+    branches: [main]
+    types: [checks_requested]
+
+permissions:
+  contents: read
+
+concurrency:
+  # A superseded run is cancelled so only the newest candidate can report a
+  # result. A cancelled required check does not pass.
+  group: ajax-gate-${{ github.event.pull_request.number || github.event.merge_group.head_sha || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ajax-gate:
+    name: ajax-gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      GOFLAGS: -mod=vendor
+      GOPROXY: "off"
+      GOTOOLCHAIN: local
+      CGO_ENABLED: "0"
+      PYTHONDONTWRITEBYTECODE: "1"
+      GIT_CONFIG_NOSYSTEM: "1"
+      GIT_TERMINAL_PROMPT: "0"
+      GIT_NO_LAZY_FETCH: "1"
+    steps:
+      - name: Check out the trusted base revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Base revision only. The pull request's merge ref and head ref are
+          # never checked out.
+          ref: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          path: trusted-base
+          fetch-depth: 1
+          # Needed only for the object fetch below; removed in that same step.
+          persist-credentials: true
+          clean: true
+
+      - name: Fetch candidate objects only, then drop the credential
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REPO: ${{ github.event.pull_request.base.repo.full_name || github.repository }}
+        run: |
+          set -euo pipefail
+          fail() { printf 'ajax-gate: %s\n' "$1" >&2; exit 1; }
+          is_sha() { [[ "$1" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; }
+          is_sha "$BASE_SHA" || fail "the event did not provide a full lowercase base commit id"
+          is_sha "$HEAD_SHA" || fail "the event did not provide a full lowercase head commit id"
+          [ "$BASE_REPO" = "$GITHUB_REPOSITORY" ] ||
+            fail "the pull request targets a different repository than this run"
+          [ "$(git -C trusted-base rev-parse HEAD)" = "$BASE_SHA" ] ||
+            fail "the checkout did not land on the trusted base commit"
+          case "$EVENT_NAME" in
+            pull_request)
+              [[ "$PR_NUMBER" =~ ^[1-9][0-9]{0,9}$ ]] || fail "pull request number missing or malformed"
+              refspec="+refs/pull/${PR_NUMBER}/head:refs/ajax/candidate"
+              ;;
+            merge_group)
+              # The merge-group commit is normally fetchable by id because it is
+              # reachable from refs/heads/gh-readonly-queue/*. Fall back to the
+              # queue refs themselves if the server refuses a requested id.
+              if ! git -C trusted-base -c core.hooksPath=/dev/null -c core.fsmonitor=false \
+                --no-replace-objects fetch --no-tags --no-write-fetch-head --no-auto-gc \
+                --depth=1 origin "+${HEAD_SHA}:refs/ajax/candidate" 2>/dev/null; then
+                git -C trusted-base -c core.hooksPath=/dev/null -c core.fsmonitor=false \
+                  --no-replace-objects fetch --no-tags --no-write-fetch-head --no-auto-gc \
+                  --depth=1 origin "+refs/heads/gh-readonly-queue/*:refs/ajax/queue/*" ||
+                  fail "cannot fetch merge-group objects"
+                git -C trusted-base update-ref refs/ajax/candidate "$HEAD_SHA" ||
+                  fail "the merge-group head commit was not fetched"
+              fi
+              refspec=""
+              ;;
+            *)
+              fail "unsupported event for the enforcement gate: $EVENT_NAME"
+              ;;
+          esac
+          if [ -n "$refspec" ]; then
+            git -C trusted-base -c core.hooksPath=/dev/null -c core.fsmonitor=false \
+              --no-replace-objects fetch --no-tags --no-write-fetch-head --no-auto-gc \
+              --depth=1 origin "$refspec"
+          fi
+          [ "$(git -C trusted-base rev-parse refs/ajax/candidate)" = "$HEAD_SHA" ] ||
+            fail "the fetched candidate did not match the event head commit"
+          if [ "$EVENT_NAME" = "merge_group" ]; then
+            git -C trusted-base -c core.hooksPath=/dev/null --no-replace-objects \
+              merge-base --is-ancestor "$BASE_SHA" "$HEAD_SHA" ||
+              fail "the merge-group base is not an ancestor of the merge-group head"
+          fi
+          # The checkout token is no longer needed. Remove it and prove it is gone.
+          git -C trusted-base config --local --remove-section http.https://github.com >/dev/null 2>&1 || true
+          if git -C trusted-base config --local --get-regexp '^(http\..*\.extraheader|credential\.)' >/dev/null 2>&1; then
+            fail "credential material remained in the checkout configuration"
+          fi
+          printf 'AJAX_BASE_SHA=%s\nAJAX_HEAD_SHA=%s\nAJAX_EVENT=%s\n' \
+            "$BASE_SHA" "$HEAD_SHA" "$EVENT_NAME" >> "$GITHUB_ENV"
+
+      - name: Install the pinned Go toolchain
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.26.11"
+          check-latest: false
+          cache: false
+
+      - name: Build Ajax from the trusted base
+        shell: bash
+        working-directory: trusted-base
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          go build -trimpath -buildvcs=false -o "$RUNNER_TEMP/ajax" ./cmd/ajax
+          "$RUNNER_TEMP/ajax" --help >/dev/null
+
+      - name: Evaluate the exact base and head commits
+        shell: bash
+        timeout-minutes: 10
+        env:
+          AJAX_REPO_DIR: trusted-base
+          AJAX_BIN: ${{ runner.temp }}/ajax
+          AJAX_OUT_DIR: ${{ runner.temp }}/ajax-report
+          AJAX_EVENT: ${{ github.event_name }}
+        run: bash trusted-base/scripts/ci/trusted-gate.sh run
+
+      - name: Upload the Ajax reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ajax-gate-reports
+          path: ${{ runner.temp }}/ajax-report/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Record the enforcement caveat
+        if: always()
+        shell: bash
+        run: |
+          {
+            printf '\n---\n### What this check does and does not prove\n'
+            printf 'Ajax evaluated exactly the base and head commit ids above, with a binary built from the base revision. '
+            printf 'The candidate was only read as Git objects. '
+            printf 'This run is not an attestation: the pull request supplies the workflow file, so a maintainer must '
+            printf 'review changes under `.github/workflows/**` and the check must be required by a branch ruleset. '
+            printf 'See `docs/github-ci.md`.\n'
+          } >> "$GITHUB_STEP_SUMMARY"

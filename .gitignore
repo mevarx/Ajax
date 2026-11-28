@@ -1,0 +1,9 @@
+/ajax
+/ajax.exe
+/dist/
+/ajax-report/
+*.test
+*.prof
+*.pyc
+__pycache__/
+.hermes-tmp.*

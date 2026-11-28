@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "ajax": {
+      "type": "stdio",
+      "command": "ajax",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
+}

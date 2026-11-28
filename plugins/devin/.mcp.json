@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "ajax": {
+      "command": "ajax",
+      "args": ["mcp"]
+    }
+  }
+}

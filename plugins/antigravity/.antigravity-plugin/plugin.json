@@ -1,0 +1,15 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "ajax",
+  "displayName": "Ajax",
+  "version": "0.1.0",
+  "description": "Local read-only security review of staged or committed Git changes over MCP.",
+  "author": {
+    "name": "Ajax contributors",
+    "url": "https://github.com/mevarx/ajax"
+  },
+  "homepage": "https://github.com/mevarx/ajax",
+  "repository": "https://github.com/mevarx/ajax",
+  "license": "Apache-2.0",
+  "keywords": ["security", "git", "review", "mcp"]
+}

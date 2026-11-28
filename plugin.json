@@ -1,0 +1,19 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "ajax",
+  "version": "0.1.0",
+  "description": "Local read-only security review of staged or committed Git changes over MCP.",
+  "author": {
+    "name": "Ajax contributors"
+  },
+  "homepage": "https://github.com/mevarx/ajax",
+  "repository": "https://github.com/mevarx/ajax",
+  "license": "Apache-2.0",
+  "keywords": [
+    "security",
+    "git",
+    "review",
+    "mcp",
+    "staged"
+  ]
+}
