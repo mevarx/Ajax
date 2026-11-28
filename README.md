@@ -2,6 +2,10 @@
 
 Ajax is an offline Go security gate for exact Git changes. It reviews either the staged index or two pinned commit objects. The same gate is available as a CLI and through a read-only stdio MCP server.
 
+## Security
+
+See [SECURITY.md](SECURITY.md) for the review boundary, snapshot modes, and private reporting instructions. Build with the current patch release of the supported Go minor line; `govulncheck ./...` reports standard-library advisories on the local Go 1.26.5 toolchain, including issues fixed in 1.26.6–1.26.11. Release qualification must rebuild and rescan with a patched toolchain; a clean tree does not make an outdated build tool safe.
+
 ## Run locally
 
 Requirements: Go 1.26 or newer to build, and a current Git on `PATH` at runtime. From the Ajax source directory:
