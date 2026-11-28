@@ -30,7 +30,7 @@ const maxReply = 128 << 10
 
 var namePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_./:-]{0,127}$`)
 var knownSecret = regexp.MustCompile(`(?i)(gh[pousr]_[a-z0-9]{36}|github_pat_[a-z0-9_]{80,100}|sk-[a-z0-9_-]{16,}|(?:akia|asia)[a-z0-9]{16})`)
-var sensitiveLine = regexp.MustCompile(`(?i)(pass(?:word|wd|phrase)|secret|api[_ -]?key|access[_ -]?key|token|credential|private key|authorization|cookie|bearer)`)
+var sensitiveLine = regexp.MustCompile(`(?i)(pass(?:word|wd|phrase)|secret|api[_ -]?key|access[_ -]?key|token|credential|(?:private|signing)[_ -]?key|db[_ -]?(?:pass|pwd)|authorization|cookie|bearer)`)
 
 var roles = [...]struct{ name, code, focus, action string }{
 	{"authorization", "authorization-review", "missing or inconsistent authorization, tenant boundaries, and least privilege", "Check that every path enforces authorization and tenant isolation before accessing protected state."},
