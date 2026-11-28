@@ -30,7 +30,8 @@ func Serve(
 
 ## CLI integration
 
-Run `ajax mcp` in the operator-selected Git working directory. The CLI uses
+Run `ajax mcp` in the operator-selected Git working directory, or set
+`AJAX_WORKSPACE` in the server’s launch environment. The CLI uses
 its built-in policy; it takes no policy, advisory, or workspace overrides from
 MCP tool arguments. Dependency changes that need a local advisory snapshot can
 be checked directly with `ajax gate --advisories FILE`. The server's lifetime

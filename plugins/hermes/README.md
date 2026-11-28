@@ -9,11 +9,11 @@ operator documentation, not a second plugin.
 Build and install the CLI, keeping the executable on `PATH`:
 
 ```sh
-go install github.com/mevarx/ajax/cmd/ajax@<reviewed-commit>
+go install github.com/mevarx/ajax/cmd/ajax@v0.1.0
 ajax version
 ```
 
-The reviewed release is source-built; Ajax does not ship a self-updating binary.
+The release is source-only; use a patched Go toolchain to build Ajax.
 A desktop-launched Hermes may not inherit a shell `PATH`. If discovery fails, use
 an absolute executable path only in the operator's local MCP configuration.
 
@@ -34,16 +34,13 @@ file must return `pass`.
 
 The plugin-ready workspace is supplied as `AJAX_WORKSPACE` from
 `${workspaceFolder}`. The server binds that path at launch; the model cannot
-choose a repository or policy. See ../README.md and ../../SECURITY.md.
+choose a repository or policy. See the [security policy](https://github.com/mevarx/Ajax/blob/v0.1.0/SECURITY.md).
 
 ## Evidence status
 
 - Package validation and a real MCP `review_staged` call were exercised locally
   against a scratch Hermes home and a staged fixture.
-- Publishing this source and installing it from the public GitHub URL have not
-  been exercised at this revision.
-- Swarm analysts are an optional CLI handoff. They are not part of this plugin's
-  tools, and native host delegation has not been verified.
+- The optional [GitHub Actions permissions swarm](https://github.com/mevarx/Ajax/blob/v0.1.0/docs/actions-permissions-swarm.md) is a CLI handoff, not an MCP tool. Two native Hermes children were exercised in a delegation-only test harness with a loopback model fixture. Normal desktop isolation and live-model accuracy were not verified.
 
 ## Troubleshooting
 

@@ -17,7 +17,7 @@ for contributors who need a local equivalent.
 | Workflow | Triggers | What a green run means | What it must never be used for |
 | --- | --- | --- | --- |
 | `.github/workflows/ajax-gate.yml` | `pull_request` and `merge_group` targeting `main` | a binary built from the **base revision** evaluated exactly the base and head commit ids of this run and returned a validated verdict | proving that the workflow file, the check name, or the branch rule was not changed by the pull request (it cannot, see [Enforcement](#enforcement-what-github-must-also-enforce)) |
-| `.github/workflows/ci.yml` | `push` and `pull_request` on `main`, `workflow_dispatch` | the project builds, vets, and tests on Linux, macOS, and Windows with Go 1.26.11 (the floor in `go.mod`) and Go 1.26.11 | any security claim. It checks out and runs the pull request's own code and can be edited by the same pull request. |
+| `.github/workflows/ci.yml` | `push` and `pull_request` on `main`, `workflow_dispatch` | the project builds, vets, and tests on Linux, macOS, and Windows with Go 1.26.0 (the floor in `go.mod`) and Go 1.26.11 | any security claim. It checks out and runs the pull request's own code and can be edited by the same pull request. |
 
 Rule of thumb: **`ci` is feedback, `ajax-gate` is a verdict about two commit
 ids.** Never present a `ci` run as enforcement, and never describe an
@@ -258,7 +258,7 @@ bash scripts/ci/trusted-gate.sh run
   invariants).
 - `bash scripts/ci/verify.sh` and `pwsh -NoProfile -File scripts/ci/verify.ps1`:
   gofmt, `go build ./...`, `go vet ./...`, `go test -count=1 ./...` on the
-  current tree (Windows, Go 1.26.5).
+  then-current tree (Windows, Go 1.26.5).
 - `actionlint` v1.7.12 on both workflows: no findings.
 - `trusted-gate.sh run` against commit pairs in an existing local repository:
   a clean pair returned `pass` (exit 0), a pair whose diff touched
@@ -266,9 +266,7 @@ bash scripts/ci/trusted-gate.sh run
   reason, and a pair whose blobs were unavailable (partial clone) returned
   `incomplete` (exit 2) instead of a pass.
 
-None of this is a GitHub run. Runner images, action behaviour at the pinned
-SHAs, and the merge box are unverified until the workflows actually execute in
-the repository.
+These are historical local checks. [GitHub contributor CI](https://github.com/mevarx/Ajax/actions/workflows/ci.yml) tracks results by commit. Contributor CI does not establish that a downstream repository has enforced the trusted gate or configured its merge rules.
 
 ## Pinned actions
 

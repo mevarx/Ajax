@@ -17,32 +17,23 @@ downloads, installs, updates, or signs in to anything.
 
 ## Implementation status
 
-The bounded transport is wired into `ajax mcp` and tested with the real binary
-against a staged Git fixture. Individual harness installations are not verified.
-Do not label a host supported before a clean-profile install starts the server
-in the correct repository and a fixture tool call returns a report.
-
-## Evidence labels
-
-No host here is claimed as exercised. Nothing was installed, enabled, or
-signed in while preparing this package; vendor documentation, the manifests in
-this repository, and the installed read-only validators named per host were
-checked.
+The real MCP binary was tested against a staged Git fixture. The [Hermes integration](hermes/README.md) was exercised in a scratch profile. The [Hermes swarm smoke test](../docs/actions-permissions-swarm.md) verifies a separate, isolated two-worker path; swarm commands are not exposed as MCP tools.
 
 | Host | Surface | Overlay | Label |
 | --- | --- | --- | --- |
-| Hermes Agent | local CLI/desktop | none (portable root) | Documented; manifest validated, not installed |
+| Hermes Agent | local runtime | none (portable root) | Installed in a scratch profile; staged tool call matched the CLI snapshot |
 | Claude Code | local CLI | `.claude-plugin/`, `.mcp.json` | Documented; manifest validated, not installed |
 | OpenAI Codex | local CLI/IDE | `.codex-plugin/`, `.mcp.json` | Documented, not tested |
 | Cursor | IDE/CLI | `.cursor-plugin/`, `.cursor/mcp.json` | Documented, not tested |
-| Google Antigravity | CLI and App, tested separately | `.antigravity-plugin/`, `mcp_config.json` | Experimental, documented, not tested |
+| Google Antigravity | CLI and App (separate surfaces) | `.antigravity-plugin/`, `mcp_config.json` | Experimental, documented, not tested |
 | Devin CLI | local CLI | `.devin-plugin/`, `.mcp.json` | Documented, not tested |
 | Devin cloud | remote workspace | none | Blocked: a local stdio process is not available in the remote environment |
 
 ## The workspace is operator-configured
 
-Both tools review the repository the server process was launched in. The model
-cannot pass a workspace, path, ref, URL, command, or policy. Hosts differ in the
+Both tools review the repository bound at launch through `AJAX_WORKSPACE` or,
+if unset, the working directory. The model cannot override the workspace,
+policy, command, or endpoint. Range review accepts only full local commit IDs. Hosts differ in the
 working directory they give a bundled MCP server: some use the opened project,
 others may use the installed plugin root. Before trusting a result, check that
 the report's `scope` and `snapshot_id` correspond to the repository the user is
@@ -89,5 +80,7 @@ supports the newer revision is unsupported, not silently emulated.
 ## No credentials, no network
 
 The manifests contain no tokens, cookies, personal paths, or environment
-secrets. `env` and `cwd` are deliberately omitted so the operator's host
-configuration owns them. Ajax itself needs no account, key, or network.
+secrets. The portable `mcp.json` maps `${workspaceFolder}` to `AJAX_WORKSPACE`
+for Hermes. On a host that does not expand the placeholder, use a host-local
+launch configuration and verify the snapshot before trusting results. The
+deterministic gate needs no account, key, or network.

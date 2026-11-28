@@ -20,9 +20,10 @@ The reviewed source is portable; no release binary is embedded in this
 repository. Operators must build or install the executable themselves and keep
 it on the host `PATH` (or configure an absolute path in their local host config).
 Ajax does not self-update or download code at runtime. A source commit does not
-attest a binary that someone else built. Vendored module source is not covered
-by `govulncheck ./...` when the build uses `-mod=vendor`; qualify module
-advisories separately with the module graph, not only the vendored symbols.
+attest a binary that someone else built. A source-mode `govulncheck ./...`
+result does not certify other toolchains, module versions, or build targets.
+Use a patched Go toolchain and check the dependencies and build configuration
+you actually ship.
 
 ## Reporting
 

@@ -4,15 +4,18 @@ Ajax is an offline Go security gate for exact Git changes. It reviews either the
 
 ## Security
 
-See [SECURITY.md](SECURITY.md) for the review boundary, snapshot modes, and private reporting instructions. Build with the current patch release of the supported Go minor line; `govulncheck ./...` reports standard-library advisories on the local Go 1.26.5 toolchain, including issues fixed in 1.26.6–1.26.11. Release qualification must rebuild and rescan with a patched toolchain; a clean tree does not make an outdated build tool safe.
+See [SECURITY.md](SECURITY.md) for the review boundary, build guidance, and private reporting instructions.
 
 ## Run locally
 
-Requirements: Go 1.26 or newer to build, and a current Git on `PATH` at runtime. From the Ajax source directory:
+Requirements: Go 1.26 or newer to build and Git on `PATH` at runtime. Use a current patched Go toolchain; v0.1.0 was checked with Go 1.26.11. The [v0.1.0 release](https://github.com/mevarx/Ajax/releases/tag/v0.1.0) is source-only.
 
 ```sh
-go install ./cmd/ajax
+go install github.com/mevarx/ajax/cmd/ajax@v0.1.0
+ajax version
 ```
+
+To use the vendored dependencies instead, run `go install -mod=vendor ./cmd/ajax` from the tagged source checkout.
 
 Check the installed version with `ajax version`. From the intended Git working tree, `ajax doctor` reports whether snapshot capture works; it does not scan for findings or test a host connection.
 
@@ -66,9 +69,9 @@ The publisher is responsible for freshness, completeness, veracity and expanding
 
 ## Agent harnesses
 
-Run `ajax mcp` with the review repository as its working directory. The server exposes only `review_staged` and `review_range`; the client cannot supply a path, execute a command, mutate Git, or override policy. See [plugin packaging and host status](plugins/README.md) for Hermes, Claude Code, Codex, Cursor, Antigravity, and Devin.
+Run `ajax mcp` from the review repository, or set `AJAX_WORKSPACE` to that repository in the server’s launch environment. The server exposes only `review_staged` and `review_range`; the client cannot supply a path, execute a command, mutate Git, or override policy. See [plugin packaging and host status](plugins/README.md) for Hermes, Claude Code, Codex, Cursor, Antigravity, and Devin.
 
-### Optional AI subagents
+### Optional loopback AI review
 
 Ajax can run three independent, tool-free model specialists in parallel: authorization, sensitive-data handling, and workflow/agent permissions. They review excerpts from the exact Git snapshot, not the working tree. They return proposed review locations that Ajax validates against the evidence it sent. Findings are advisory; AI never affects `ajax gate` or GitHub CI.
 
