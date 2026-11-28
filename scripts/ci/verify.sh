@@ -63,7 +63,7 @@ else
 	fail "cannot parse the Go version: $go_version"
 fi
 
-export GOFLAGS=${GOFLAGS:--mod=readonly}
+export GOFLAGS=${GOFLAGS:--mod=vendor}
 export GOTOOLCHAIN=local
 
 printf 'repository: %s\n' "$repo_root"
@@ -73,7 +73,8 @@ printf 'race:       %s\n' "$([[ $race == 1 ]] && echo enabled || echo disabled)"
 
 step "gofmt"
 if command -v gofmt >/dev/null 2>&1; then
-	unformatted=$(gofmt -l . 2>&1) || fail "gofmt failed"
+	# Third-party sources stay as vendored. Format-check Ajax's own source trees.
+	unformatted=$(gofmt -l cmd internal plugins 2>&1) || fail "gofmt failed"
 	if [[ -n $unformatted ]]; then
 		printf 'gofmt reported unformatted files:\n%s\n' "$unformatted" >&2
 		exit 1

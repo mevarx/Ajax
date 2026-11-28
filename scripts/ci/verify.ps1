@@ -28,7 +28,7 @@ function Write-Step {
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 Set-Location $repoRoot
-$env:GOFLAGS = if ($env:GOFLAGS) { $env:GOFLAGS } else { '-mod=readonly' }
+$env:GOFLAGS = if ($env:GOFLAGS) { $env:GOFLAGS } else { '-mod=vendor' }
 $env:GOTOOLCHAIN = 'local'
 
 if (-not (Get-Command go -ErrorAction SilentlyContinue)) {
@@ -55,7 +55,8 @@ Write-Host "race:       $(if ($Race) { 'enabled' } else { 'disabled' })"
 
 Write-Step 'gofmt'
 if (Get-Command gofmt -ErrorAction SilentlyContinue) {
-    $unformatted = @(& gofmt -l .)
+    # Third-party sources stay as vendored. Format-check Ajax's own source trees.
+    $unformatted = @(& gofmt -l cmd internal plugins)
     if ($LASTEXITCODE -ne 0) { Stop-Verify 'gofmt failed' }
     if ($unformatted.Count -gt 0) {
         Write-Host 'gofmt reported unformatted files:'
