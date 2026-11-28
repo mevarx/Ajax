@@ -19,7 +19,7 @@ import (
 	"github.com/mevarx/ajax/internal/sarif"
 )
 
-const usage = "Usage: ajax gate (--staged | --base FULL_SHA --head FULL_SHA) [--format text|json|sarif] [--policy FILE] [--advisories FILE]\n       ajax ai-review (--staged | --base FULL_SHA --head FULL_SHA) --endpoint URL --model NAME\n       ajax mcp [--endpoint URL --model NAME]\n       ajax version"
+const usage = "Usage: ajax gate (--staged | --base FULL_SHA --head FULL_SHA) [--format text|json|sarif] [--policy FILE] [--advisories FILE]\n       ajax swarm [collect] --staged\n       ajax ai-review (--staged | --base FULL_SHA --head FULL_SHA) --endpoint URL --model NAME\n       ajax mcp [--endpoint URL --model NAME]\n       ajax version"
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "mcp" {
@@ -42,6 +42,17 @@ func main() {
 		}
 		if err := serveWithAI(context.Background(), ".", os.Stdin, os.Stdout, client); err != nil {
 			fmt.Fprintln(os.Stderr, "ajax: MCP transport stopped with an error")
+			os.Exit(2)
+		}
+		return
+	}
+	if len(os.Args) == 4 && os.Args[1] == "swarm" && os.Args[2] == "collect" && os.Args[3] == "--staged" {
+		r, err := aireview.CollectSwarm(context.Background(), ".", os.Stdin)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "ajax: invalid results or staged evidence unavailable")
+			os.Exit(2)
+		}
+		if json.NewEncoder(os.Stdout).Encode(r) != nil || r.Status != "complete" {
 			os.Exit(2)
 		}
 		return
@@ -81,6 +92,17 @@ func run(ctx context.Context, dir string, args []string, stdout, stderr io.Write
 	}
 	if len(args) == 1 && args[0] == "version" {
 		fmt.Fprintln(stdout, "ajax 0.1.0-dev")
+		return 0
+	}
+	if len(args) == 2 && args[0] == "swarm" && args[1] == "--staged" {
+		bundle, err := aireview.PrepareSwarm(ctx, dir)
+		if err != nil {
+			fmt.Fprintln(stderr, "ajax: cannot prepare a stable staged snapshot")
+			return 2
+		}
+		if json.NewEncoder(stdout).Encode(bundle) != nil {
+			return 2
+		}
 		return 0
 	}
 	if len(args) > 0 && args[0] == "ai-review" {
