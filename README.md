@@ -10,6 +10,10 @@ Requirements: Go 1.26 or newer to build, and a current Git on `PATH` at runtime.
 go install ./cmd/ajax
 ```
 
+Check the installed version with `ajax version`. From the intended Git working tree, `ajax doctor` reports whether snapshot capture works; it does not scan for findings or test a host connection.
+
+For an explicitly authorized advisory handoff, `ajax swarm --staged` prepares bounded source packets. Only share them with an approved provider and isolated, tool-free workers. `ajax swarm collect --staged` reads replies on stdin and reports missing coverage as partial. Neither command launches agents or proves tool isolation.
+
 Run from the Git working tree to review. On Windows the executable is `ajax.exe`.
 
 ```sh

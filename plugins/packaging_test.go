@@ -83,8 +83,8 @@ func TestCanonicalPackage(t *testing.T) {
 	if !strings.Contains(text, "review_staged") || !strings.Contains(text, "review_range") {
 		t.Fatal("skill does not name both tools")
 	}
-	if strings.Contains(text, "ajax version") {
-		t.Fatal("skill references a version subcommand the CLI does not have")
+	if !strings.Contains(text, "ajax version") || !strings.Contains(text, "ajax doctor") {
+		t.Fatal("skill must name both operator preflights")
 	}
 	if root.Version != transportVersion(t) {
 		t.Fatalf("manifest version %q does not match MCP server version %q", root.Version, transportVersion(t))

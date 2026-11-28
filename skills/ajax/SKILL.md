@@ -21,9 +21,9 @@ is not a claim that the code is secure.
   If the tool set is missing, tell the operator. Do not install, download,
   update, or sign in to anything, and do not start a second server to get
   around the missing tools.
-- If the operator asks you to verify the installation, run `ajax --help` only
+- If the operator asks you to verify the installation, run `ajax version` and `ajax doctor` in the intended repository only
   when it is already on `PATH`. Setup and installation are the operator's
-  decision, not yours.
+  decision, not yours. `snapshot_ready: true` confirms Git capture only.
 
 ## Review staged changes
 
