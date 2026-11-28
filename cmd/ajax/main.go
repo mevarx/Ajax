@@ -91,7 +91,7 @@ func run(ctx context.Context, dir string, args []string, stdout, stderr io.Write
 		return 0
 	}
 	if len(args) == 1 && args[0] == "version" {
-		fmt.Fprintln(stdout, "ajax 0.1.0-dev")
+		fmt.Fprintln(stdout, "ajax "+mcp.Version)
 		return 0
 	}
 	if len(args) == 2 && args[0] == "swarm" && args[1] == "--staged" {
