@@ -4,6 +4,9 @@
     "ajax": {
       "type": "stdio",
       "command": "ajax",
+      "env": {
+        "AJAX_WORKSPACE": "${workspaceFolder}"
+      },
       "args": [
         "mcp"
       ]

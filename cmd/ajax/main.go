@@ -41,7 +41,7 @@ func main() {
 				os.Exit(2)
 			}
 		}
-		if err := serveWithAI(context.Background(), ".", os.Stdin, os.Stdout, client); err != nil {
+		if err := serveMCPWithAI(context.Background(), os.Stdin, os.Stdout, client); err != nil {
 			fmt.Fprintln(os.Stderr, "ajax: MCP transport stopped with an error")
 			os.Exit(2)
 		}
@@ -59,6 +59,21 @@ func main() {
 		return
 	}
 	os.Exit(run(context.Background(), ".", os.Args[1:], os.Stdout, os.Stderr))
+}
+
+func mcpWorkspace() string {
+	if configured := os.Getenv("AJAX_WORKSPACE"); configured != "" {
+		return configured
+	}
+	return "."
+}
+
+func serveMCP(ctx context.Context, in io.Reader, out io.Writer) error {
+	return serveMCPWithAI(ctx, in, out, nil)
+}
+
+func serveMCPWithAI(ctx context.Context, in io.Reader, out io.Writer, client *aireview.Client) error {
+	return serveWithAI(ctx, mcpWorkspace(), in, out, client)
 }
 
 func serve(ctx context.Context, dir string, in io.Reader, out io.Writer) error {
