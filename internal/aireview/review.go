@@ -114,36 +114,7 @@ func (c *Client) Review(ctx context.Context, dir, base, head string) Report {
 		return report
 	}
 	report.SnapshotID = snapshot.ID
-	var packets [len(roles)][]evidence
-	var omitted [len(roles)]int
-	for _, change := range snapshot.Changes {
-		if change.Status == "D" || change.OldOID == change.NewOID {
-			continue
-		}
-		workflow := isWorkflow(change.Path)
-		source := isSource(change.Path)
-		include := [len(roles)]bool{source, source, workflow}
-		want := false
-		for i := range include {
-			want = want || (include[i] && len(packets[i]) < maxFiles)
-		}
-		var lines []string
-		if want && ctx.Err() == nil && safePath(change.Path) && change.Status != "U" && (change.NewMode == "100644" || change.NewMode == "100755") {
-			if blob, err := reader.Blob(ctx, change.NewOID); err == nil {
-				lines = scrub(blob)
-			}
-		}
-		for i, on := range include {
-			if !on {
-				continue
-			}
-			if len(lines) == 0 || len(packets[i]) >= maxFiles {
-				omitted[i]++
-				continue
-			}
-			packets[i] = append(packets[i], evidence{File: len(packets[i]) + 1, Path: change.Path, Lines: lines})
-		}
-	}
+	packets, omitted := collectEvidence(ctx, reader, snapshot)
 	report.Workers = make([]Worker, len(roles))
 	var group sync.WaitGroup
 	for i := range roles {
@@ -322,4 +293,38 @@ func uniqueJSON(d *json.Decoder, depth int) bool {
 	default:
 		return true
 	}
+}
+
+func collectEvidence(ctx context.Context, reader staged.Reader, snapshot staged.Snapshot) ([len(roles)][]evidence, [len(roles)]int) {
+	var packets [len(roles)][]evidence
+	var omitted [len(roles)]int
+	for _, change := range snapshot.Changes {
+		if change.Status == "D" || change.OldOID == change.NewOID {
+			continue
+		}
+		workflow := isWorkflow(change.Path)
+		source := isSource(change.Path)
+		include := [len(roles)]bool{source, source, workflow}
+		want := false
+		for i := range include {
+			want = want || (include[i] && len(packets[i]) < maxFiles)
+		}
+		var lines []string
+		if want && ctx.Err() == nil && safePath(change.Path) && change.Status != "U" && (change.NewMode == "100644" || change.NewMode == "100755") {
+			if blob, err := reader.Blob(ctx, change.NewOID); err == nil {
+				lines = scrub(blob)
+			}
+		}
+		for i, on := range include {
+			if !on {
+				continue
+			}
+			if len(lines) == 0 || len(packets[i]) >= maxFiles {
+				omitted[i]++
+				continue
+			}
+			packets[i] = append(packets[i], evidence{File: len(packets[i]) + 1, Path: change.Path, Lines: lines})
+		}
+	}
+	return packets, omitted
 }
