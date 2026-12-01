@@ -53,7 +53,7 @@ var supportedProtocolVersions = []string{
 
 // Version is the MCP server version advertised during initialize. It should
 // track the packaged plugin and CLI release version.
-var Version = "0.1.2"
+var Version = "0.1.1"
 
 const (
 	codeParseError     = -32700

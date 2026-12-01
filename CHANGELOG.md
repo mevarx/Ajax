@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.1.2
+## v0.1.1
 
 - **Broader secret & rule coverage:** Added detection for AWS access keys (`secrets.aws-access-key`), third-party provider API tokens (`secrets.provider-token-format`), single-line escaped PEM private keys in string literals, GitHub Actions script injection (`workflow_policy.script-injection`), and Dockerfile hygiene (`container_policy.unpinned-base-image`, `container_policy.remote-download-exec`).
 - **Diff-aware finding attribution:** Added `origin` (`introduced` / `inherited`) to `review.Finding` using exact Git hunk line ranges while keeping deterministic blocking verdicts unchanged.
