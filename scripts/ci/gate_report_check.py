@@ -73,7 +73,9 @@ REPORT_KEYS = frozenset(
     }
 )
 REQUIRED_KEYS = REPORT_KEYS - {"error", "snapshot_id", "base_commit", "head_commit", "message_digest"}
-FINDING_KEYS = frozenset({"rule", "path", "line", "remediation", "disposition"})
+FINDING_KEYS = frozenset({"rule", "path", "line", "remediation", "disposition", "origin"})
+REQUIRED_FINDING_KEYS = FINDING_KEYS - {"origin"}
+ORIGINS = frozenset({"introduced", "inherited"})
 COVERAGE_KEYS = frozenset({"path", "status", "reason"})
 DISPOSITIONS = frozenset({"blocking", "excepted"})
 
@@ -205,16 +207,18 @@ def validate_report(report: object, base: str, head: str) -> dict[str, object]:
         where = f"findings[{index}]"
         _require(isinstance(finding, dict), f"{where} is not an object")
         assert isinstance(finding, dict)
-        _keys(finding, FINDING_KEYS, FINDING_KEYS, where)
+        _keys(finding, FINDING_KEYS, REQUIRED_FINDING_KEYS, where)
         _text(finding["rule"], f"{where}.rule", 128)
         _relative_path(finding["path"], f"{where}.path")
         line = finding["line"]
         _require(
-            isinstance(line, int) and not isinstance(line, bool) and (line > 0 or (line == 0 and finding["rule"] == "secrets.github-token-format")),
+            isinstance(line, int) and not isinstance(line, bool) and (line > 0 or (line == 0 and finding["rule"] in {"secrets.github-token-format", "secrets.aws-access-key", "secrets.provider-token-format"})),
             f"{where}.line must be positive or zero for a token path finding",
         )
         _text(finding["remediation"], f"{where}.remediation")
         _require(finding["disposition"] in DISPOSITIONS, f"{where}.disposition is not supported")
+        if "origin" in finding:
+            _require(finding["origin"] in ORIGINS, f"{where}.origin is not supported")
 
     coverage = report["coverage"]
     _require(isinstance(coverage, list), "coverage must be a list")
