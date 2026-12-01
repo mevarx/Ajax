@@ -1,7 +1,7 @@
 {
   "name": "ajax",
   "displayName": "Ajax",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "description": "Local read-only security review of staged or committed Git changes over MCP.",
   "author": {
     "name": "Ajax contributors"
