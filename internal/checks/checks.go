@@ -75,6 +75,7 @@ const (
 	familyDependency = "dependency_policy"
 	familyWorkflow   = "workflow_policy"
 	familyAgent      = "agent_policy"
+	familyContainer  = "container_policy"
 )
 
 // Family reports which supported static-check family applies to path. An
@@ -88,6 +89,9 @@ func Family(filePath string) string {
 	switch base {
 	case "go.mod", "go.sum":
 		return familyDependency
+	}
+	if isDockerfilePath(base) {
+		return familyContainer
 	}
 	if isWorkflowPath(p) || isActionManifestPath(p) {
 		return familyWorkflow
@@ -130,6 +134,8 @@ func Inspect(filePath string, content []byte) (issues []Issue, err error) {
 		err = inspectWorkflow(filePath, content, collected)
 	case familyAgent:
 		err = inspectAgent(filePath, content, collected)
+	case familyContainer:
+		err = inspectDockerfile(content, collected)
 	default:
 		err = errUnsupported
 	}

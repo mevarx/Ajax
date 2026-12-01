@@ -20,7 +20,7 @@ import (
 	"github.com/mevarx/ajax/internal/staged"
 )
 
-const usage = "Usage: ajax gate (--staged | --base FULL_SHA --head FULL_SHA) [--format text|json|sarif] [--policy FILE] [--advisories FILE]\n       ajax swarm [collect] --staged [--focus=actions-write-all]\n       ajax ai-review (--staged | --base FULL_SHA --head FULL_SHA) --endpoint URL --model NAME\n       ajax mcp [--endpoint URL --model NAME]\n       ajax version\n       ajax doctor"
+const usage = "Usage: ajax gate (--staged | --base FULL_SHA --head FULL_SHA) [--format text|json|sarif] [--policy FILE] [--advisories FILE]\n       ajax advisories generate [--go-mod FILE] [--out FILE] [--ttl DURATION]\n       ajax swarm [collect] --staged [--focus=actions-write-all|workflow-injection]\n       ajax ai-review (--staged | --base FULL_SHA --head FULL_SHA) --endpoint URL --model NAME\n       ajax mcp [--endpoint URL --model NAME]\n       ajax version\n       ajax doctor"
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "mcp" {
@@ -146,6 +146,9 @@ func run(ctx context.Context, dir string, args []string, stdout, stderr io.Write
 			return 2
 		}
 		return 0
+	}
+	if len(args) > 0 && args[0] == "advisories" {
+		return runAdvisories(ctx, dir, args[1:], stdout, stderr)
 	}
 	if len(args) > 0 && args[0] == "ai-review" {
 		return runAI(ctx, dir, args[1:], stdout, stderr)
@@ -286,8 +289,13 @@ func swarmFocus(args []string) (string, bool) {
 	if len(args) == 1 && args[0] == "--staged" {
 		return "", true
 	}
-	if len(args) == 2 && args[0] == "--staged" && args[1] == "--focus="+aireview.ActionsWriteAll {
-		return aireview.ActionsWriteAll, true
+	if len(args) == 2 && args[0] == "--staged" {
+		switch args[1] {
+		case "--focus=" + aireview.ActionsWriteAll:
+			return aireview.ActionsWriteAll, true
+		case "--focus=" + aireview.WorkflowInjection:
+			return aireview.WorkflowInjection, true
+		}
 	}
 	return "", false
 }

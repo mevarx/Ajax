@@ -96,6 +96,12 @@ func swarmFinding(b Bundle, packet int, text string) (code, recommendation strin
 		}
 		return "workflow_policy.write-all-permissions", recommendation, true
 	}
+	if b.Focus == WorkflowInjection {
+		if !strings.Contains(text, "${{") {
+			return "", "", false
+		}
+		return "workflow_policy.script-injection", "Pass untrusted GitHub event expressions through an environment variable instead of inline ${{ ... }} interpolation in run steps.", true
+	}
 	if strings.TrimSpace(text) == "" || text == "[redacted]" {
 		return "", "", false
 	}

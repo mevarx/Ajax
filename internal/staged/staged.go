@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -142,6 +143,68 @@ func (r Reader) Blob(ctx context.Context, oid string) ([]byte, error) {
 		return nil, errors.New("invalid Git blob identity")
 	}
 	return r.run(ctx, MaxBlob, nil, "cat-file", "blob", oid)
+}
+
+// ChangedLines returns the 1-based line numbers added or modified in c.NewOID
+// relative to c.OldOID. For newly added files (Status == "A"), it returns nil, nil.
+func (r Reader) ChangedLines(ctx context.Context, c Change) (map[int]bool, error) {
+	if c.Status == "A" || isZeroOID(c.OldOID) {
+		return nil, nil
+	}
+	if !validOID(c.OldOID) || !validOID(c.NewOID) {
+		return nil, errors.New("invalid Git blob identity")
+	}
+	raw, err := r.run(ctx, MaxBlob, nil, "diff", "--unified=0", "--no-color", "--no-ext-diff", "--no-textconv", c.OldOID, c.NewOID)
+	if err != nil {
+		return nil, err
+	}
+	lines := make(map[int]bool)
+	for line := range bytes.Lines(raw) {
+		if !bytes.HasPrefix(line, []byte("@@ ")) {
+			continue
+		}
+		rest, ok := bytes.CutPrefix(line, []byte("@@ "))
+		if !ok {
+			continue
+		}
+		end := bytes.Index(rest, []byte(" @@"))
+		if end < 0 {
+			continue
+		}
+		header := string(rest[:end])
+		_, newPart, ok := strings.Cut(header, " +")
+		if !ok {
+			continue
+		}
+		startStr, countStr, hasCount := strings.Cut(newPart, ",")
+		start, err := strconv.Atoi(startStr)
+		if err != nil || start < 1 {
+			continue
+		}
+		count := 1
+		if hasCount {
+			count, err = strconv.Atoi(countStr)
+			if err != nil || count < 0 {
+				continue
+			}
+		}
+		for ln := start; ln < start+count; ln++ {
+			lines[ln] = true
+		}
+	}
+	return lines, nil
+}
+
+func isZeroOID(s string) bool {
+	if len(s) == 0 {
+		return true
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] != '0' {
+			return false
+		}
+	}
+	return true
 }
 
 func validOID(s string) bool {

@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.1.2
+
+- **Broader secret & rule coverage:** Added detection for AWS access keys (`secrets.aws-access-key`), third-party provider API tokens (`secrets.provider-token-format`), single-line escaped PEM private keys in string literals, GitHub Actions script injection (`workflow_policy.script-injection`), and Dockerfile hygiene (`container_policy.unpinned-base-image`, `container_policy.remote-download-exec`).
+- **Diff-aware finding attribution:** Added `origin` (`introduced` / `inherited`) to `review.Finding` using exact Git hunk line ranges while keeping deterministic blocking verdicts unchanged.
+- **Advisory snapshot generator:** Added `ajax advisories generate` to build validated `advisories.json` snapshots from OSV.dev while keeping `ajax gate` strictly offline.
+- **Swarm & MCP enhancements:** Added `ajax swarm --staged --focus=workflow-injection`, plus read-only MCP `resources` (`ajax://schemas/policy`, `ajax://schemas/advisories`) and `prompts` (`triage-ajax-report`).
+
 ## v0.1.0
 
 First source release of Ajax, an offline security gate for staged Git changes and pinned commit ranges.

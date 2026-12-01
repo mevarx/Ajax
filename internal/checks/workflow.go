@@ -242,6 +242,11 @@ func checkSteps(node *yaml.Node, c *collector) error {
 			if run.Kind != yaml.ScalarNode || run.Value == "" {
 				return errUnsupported
 			}
+			if hasScriptInjection(run.Value) {
+				if err := c.add(ruleWorkflowScriptInjection, run.Line); err != nil {
+					return err
+				}
+			}
 		}
 		if with, ok := mapping.get("with"); ok && with.Kind != yaml.MappingNode {
 			return errUnsupported
@@ -536,4 +541,41 @@ func isNodeRuntime(using string) bool {
 		}
 	}
 	return true
+}
+
+var untrustedEventContexts = []string{
+	"github.event.issue.title",
+	"github.event.issue.body",
+	"github.event.pull_request.title",
+	"github.event.pull_request.body",
+	"github.event.comment.body",
+	"github.event.review.body",
+	"github.event.review_comment.body",
+	"github.event.discussion.title",
+	"github.event.discussion.body",
+	"github.event.head_ref",
+	"github.head_ref",
+	"github.event.commits",
+}
+
+func hasScriptInjection(script string) bool {
+	rest := script
+	for {
+		start := strings.Index(rest, "${{")
+		if start < 0 {
+			return false
+		}
+		rest = rest[start+3:]
+		end := strings.Index(rest, "}}")
+		if end < 0 {
+			return false
+		}
+		expr := strings.ToLower(rest[:end])
+		for _, ctx := range untrustedEventContexts {
+			if strings.Contains(expr, ctx) {
+				return true
+			}
+		}
+		rest = rest[end+2:]
+	}
 }

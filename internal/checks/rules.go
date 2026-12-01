@@ -15,8 +15,12 @@ const (
 	ruleWorkflowUnpinnedImage  = "workflow_policy.unpinned-container"
 	ruleWorkflowPrivileged     = "workflow_policy.privileged-container"
 	ruleWorkflowTrigger        = "workflow_policy.privileged-trigger"
-	ruleWorkflowSecretsInherit = "workflow_policy.secrets-inherit"
-	ruleWorkflowSelfHosted     = "workflow_policy.self-hosted-runner"
+	ruleWorkflowSecretsInherit  = "workflow_policy.secrets-inherit"
+	ruleWorkflowSelfHosted      = "workflow_policy.self-hosted-runner"
+	ruleWorkflowScriptInjection = "workflow_policy.script-injection"
+
+	ruleContainerUnpinnedBaseImage = "container_policy.unpinned-base-image"
+	ruleContainerDownloadExec      = "container_policy.remote-download-exec"
 
 	ruleAgentShellWrapper     = "agent_policy.shell-wrapper"
 	ruleAgentPackageRunner    = "agent_policy.remote-package-runner"
@@ -59,6 +63,12 @@ func remediation(rule string) string {
 		return "Pass only the specific secrets required instead of inheriting all secrets."
 	case ruleWorkflowSelfHosted:
 		return "Run untrusted changes on a GitHub-hosted runner; self-hosted runners need dedicated isolation."
+	case ruleWorkflowScriptInjection:
+		return "Pass untrusted GitHub event expressions through an environment variable instead of inline ${{ ... }} interpolation in run steps."
+	case ruleContainerUnpinnedBaseImage:
+		return "Pin the container base image by sha256 digest."
+	case ruleContainerDownloadExec:
+		return "Download verified artifacts with checksum validation instead of piping remote content directly to a shell."
 	case ruleAgentShellWrapper:
 		return "Invoke a fixed executable directly instead of wrapping the MCP server in a shell."
 	case ruleAgentPackageRunner:

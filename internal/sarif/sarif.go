@@ -94,6 +94,46 @@ var knownRules = map[string]ruleInfo{
 		level: "error",
 		tags:  []string{"security", "secrets"},
 	},
+	"secrets.aws-access-key": {
+		name:  "AWSAccessKeyID",
+		short: "AWS access key ID format",
+		full:  "A reviewed file contains a string matching an AWS access key ID format. Ajax reports only the rule and relative location.",
+		help:  "Remove the AWS access key ID from the staged change. If real, deactivate and rotate the IAM credentials.",
+		level: "error",
+		tags:  []string{"security", "secrets"},
+	},
+	"secrets.provider-token-format": {
+		name:  "ProviderTokenFormat",
+		short: "Provider API token format",
+		full:  "A reviewed file contains a string matching a third-party provider API token format. Ajax reports only the rule and relative location.",
+		help:  "Remove the provider API token from the staged change. If real, revoke it and rotate any affected credentials.",
+		level: "error",
+		tags:  []string{"security", "secrets"},
+	},
+	"workflow_policy.script-injection": {
+		name:  "WorkflowScriptInjection",
+		short: "GitHub Actions script injection",
+		full:  "A workflow run step interpolates an untrusted GitHub event expression directly into a shell script.",
+		help:  "Pass untrusted event values through an environment variable instead of inline ${{ ... }} interpolation.",
+		level: "error",
+		tags:  []string{"security", "workflows"},
+	},
+	"container_policy.unpinned-base-image": {
+		name:  "ContainerUnpinnedBaseImage",
+		short: "Unpinned container base image",
+		full:  "A Dockerfile FROM instruction references a base image without an immutable sha256 digest.",
+		help:  "Pin the base image by sha256 digest.",
+		level: "error",
+		tags:  []string{"security", "containers"},
+	},
+	"container_policy.remote-download-exec": {
+		name:  "ContainerRemoteDownloadExec",
+		short: "Remote download piped to shell",
+		full:  "A Dockerfile RUN instruction downloads remote content and pipes it directly to a shell interpreter.",
+		help:  "Download verified artifacts with checksum validation instead of piping remote content directly to a shell.",
+		level: "error",
+		tags:  []string{"security", "containers"},
+	},
 }
 
 func ruleFor(id string) ruleInfo {

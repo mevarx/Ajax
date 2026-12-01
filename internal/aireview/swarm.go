@@ -26,7 +26,7 @@ type Packet struct {
 }
 
 func PrepareSwarm(ctx context.Context, dir, focus string) (Bundle, error) {
-	if focus != "" && focus != ActionsWriteAll {
+	if focus != "" && focus != ActionsWriteAll && focus != WorkflowInjection {
 		return Bundle{}, errors.New("unknown swarm focus")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
@@ -40,9 +40,12 @@ func PrepareSwarm(ctx context.Context, dir, focus string) (Bundle, error) {
 		return Bundle{}, err
 	}
 	out := Bundle{Version: 1, Snapshot: snap.ID, Focus: focus}
-	if focus == ActionsWriteAll {
+	switch focus {
+	case ActionsWriteAll:
 		out.Packets = actionsPermissions(ctx, r, snap)
-	} else {
+	case WorkflowInjection:
+		out.Packets = workflowInjectionPackets(ctx, r, snap)
+	default:
 		out.Packets = generalPackets(ctx, r, snap)
 	}
 	current, err := r.Capture(ctx)

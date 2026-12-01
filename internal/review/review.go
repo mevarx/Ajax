@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -22,8 +21,6 @@ import (
 const check = "ajax.static-v1"
 const secretRule = "secrets.github-token-format"
 const maxFindings = 512
-
-var token = regexp.MustCompile(`\b(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9]{22}_[A-Za-z0-9]{59})\b`)
 
 type Report struct {
 	SchemaVersion int        `json:"schema_version"`
@@ -46,6 +43,7 @@ type Finding struct {
 	Line        int    `json:"line"`
 	Remediation string `json:"remediation"`
 	Disposition string `json:"disposition"`
+	Origin      string `json:"origin,omitempty"`
 }
 
 type Coverage struct {
@@ -191,7 +189,7 @@ func Evaluate(ctx context.Context, dir, base, head string, policy policy.Policy,
 				if policy.Allows("secrets.commit-message", path, now) {
 					disposition = "excepted"
 				}
-				report.Findings = append(report.Findings, Finding{Rule: "secrets.commit-message", Path: path, Line: match.line, Disposition: disposition, Remediation: "Remove the credential from the commit message. If real, revoke it and rotate access."})
+				report.Findings = append(report.Findings, Finding{Rule: "secrets.commit-message", Path: path, Line: match.line, Disposition: disposition, Origin: "introduced", Remediation: "Remove the credential from the commit message. If real, revoke it and rotate access."})
 			}
 		}
 	}
@@ -219,7 +217,7 @@ func reviewChange(ctx context.Context, r staged.Reader, c staged.Change, out *Re
 	}
 	pathMatches := secretMatches([]byte(c.Path))
 	for _, match := range pathMatches {
-		out.Findings = append(out.Findings, Finding{Rule: match.identity.rule, Path: path, Line: 0, Remediation: "Remove the credential-shaped value from the file name. If real, revoke it and rotate any affected credentials."})
+		out.Findings = append(out.Findings, Finding{Rule: match.identity.rule, Path: path, Line: 0, Origin: "introduced", Remediation: "Remove the credential-shaped value from the file name. If real, revoke it and rotate any affected credentials."})
 	}
 	if c.Status == "U" {
 		add("unsupported", "unmerged index entry")
@@ -256,8 +254,18 @@ func reviewChange(ctx context.Context, r staged.Reader, c staged.Change, out *Re
 			issues = append(issues, advisory...)
 			inspectErr = err
 		}
+		var changed map[int]bool
+		if len(issues) > 0 && c.Status != "A" {
+			changed, _ = r.ChangedLines(ctx, c)
+		}
 		for _, i := range issues {
-			out.Findings = append(out.Findings, Finding{Rule: i.Rule, Path: path, Line: i.Line, Remediation: i.Remediation})
+			origin := ""
+			if c.Status == "A" || (changed != nil && changed[i.Line]) {
+				origin = "introduced"
+			} else if changed != nil {
+				origin = "inherited"
+			}
+			out.Findings = append(out.Findings, Finding{Rule: i.Rule, Path: path, Line: i.Line, Origin: origin, Remediation: i.Remediation})
 		}
 		if inspectErr != nil {
 			hygieneOK = false
@@ -296,7 +304,7 @@ func reviewChange(ctx context.Context, r staged.Reader, c staged.Change, out *Re
 			add("failed", "finding limit reached")
 			return false
 		}
-		out.Findings = append(out.Findings, Finding{Rule: m.identity.rule, Path: path, Line: m.line, Remediation: m.remediation})
+		out.Findings = append(out.Findings, Finding{Rule: m.identity.rule, Path: path, Line: m.line, Origin: "introduced", Remediation: m.remediation})
 	}
 
 	if hygieneOK {
@@ -305,7 +313,7 @@ func reviewChange(ctx context.Context, r staged.Reader, c staged.Change, out *Re
 	return hygieneOK
 }
 
-func reportPath(path string) string { return token.ReplaceAllString(path, "[redacted]") }
+func reportPath(path string) string { return redactTokens(path) }
 
 func text(b []byte) bool { return utf8.Valid(b) && bytes.IndexByte(b, 0) < 0 }
 

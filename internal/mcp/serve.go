@@ -53,7 +53,7 @@ var supportedProtocolVersions = []string{
 
 // Version is the MCP server version advertised during initialize. It should
 // track the packaged plugin and CLI release version.
-var Version = "0.1.0"
+var Version = "0.1.2"
 
 const (
 	codeParseError     = -32700
@@ -339,6 +339,26 @@ func (s *server) handle(data []byte) error {
 			return s.writeError(id, codeNotInitialized, "initialize must be called first")
 		}
 		return s.callTool(id, req.Params)
+	case "resources/list":
+		if !s.initialized {
+			return s.writeError(id, codeNotInitialized, "initialize must be called first")
+		}
+		return s.writeResult(id, resourcesListResult{Resources: resourceDefinitions()})
+	case "resources/read":
+		if !s.initialized {
+			return s.writeError(id, codeNotInitialized, "initialize must be called first")
+		}
+		return s.readResource(id, req.Params)
+	case "prompts/list":
+		if !s.initialized {
+			return s.writeError(id, codeNotInitialized, "initialize must be called first")
+		}
+		return s.writeResult(id, promptsListResult{Prompts: promptDefinitions()})
+	case "prompts/get":
+		if !s.initialized {
+			return s.writeError(id, codeNotInitialized, "initialize must be called first")
+		}
+		return s.getPrompt(id, req.Params)
 	default:
 		return s.writeError(id, codeMethodNotFound, "method not found")
 	}
@@ -364,9 +384,13 @@ func (s *server) initialize(id json.RawMessage, params json.RawMessage) error {
 	s.initialized = true
 	return s.writeResult(id, initializeResult{
 		ProtocolVersion: negotiated,
-		Capabilities:    serverCapabilities{Tools: struct{}{}},
-		ServerInfo:      serverInfo{Name: "ajax", Version: Version},
-		Instructions:    instructions,
+		Capabilities: serverCapabilities{
+			Tools:     struct{}{},
+			Resources: struct{}{},
+			Prompts:   struct{}{},
+		},
+		ServerInfo:   serverInfo{Name: "ajax", Version: Version},
+		Instructions: instructions,
 	})
 }
 
@@ -654,7 +678,9 @@ type initializeResult struct {
 }
 
 type serverCapabilities struct {
-	Tools struct{} `json:"tools"`
+	Tools     struct{} `json:"tools"`
+	Resources struct{} `json:"resources"`
+	Prompts   struct{} `json:"prompts"`
 }
 
 type serverInfo struct {
@@ -714,4 +740,120 @@ func toolDefinitions() []toolDefinition {
 			Annotations: toolAnnotations{ReadOnlyHint: true, DestructiveHint: false, IdempotentHint: true, OpenWorldHint: false},
 		},
 	}
+}
+
+type resourcesListResult struct {
+	Resources []resourceDefinition `json:"resources"`
+}
+
+type resourceDefinition struct {
+	URI         string `json:"uri"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	MimeType    string `json:"mimeType"`
+}
+
+type resourceReadResult struct {
+	Contents []resourceContent `json:"contents"`
+}
+
+type resourceContent struct {
+	URI      string `json:"uri"`
+	MimeType string `json:"mimeType"`
+	Text     string `json:"text"`
+}
+
+type promptsListResult struct {
+	Prompts []promptDefinition `json:"prompts"`
+}
+
+type promptDefinition struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
+type promptGetResult struct {
+	Description string          `json:"description"`
+	Messages    []promptMessage `json:"messages"`
+}
+
+type promptMessage struct {
+	Role    string      `json:"role"`
+	Content textContent `json:"content"`
+}
+
+const (
+	policySchemaURI     = "ajax://schemas/policy"
+	advisoriesSchemaURI = "ajax://schemas/advisories"
+)
+
+const policySchemaDoc = `{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Ajax Trusted Policy","type":"object","required":["schema_version","exceptions"],"additionalProperties":false,"properties":{"schema_version":{"const":1},"exceptions":{"type":"array","items":{"type":"object","required":["rule","path","owner","reason","expires"],"additionalProperties":false,"properties":{"rule":{"type":"string"},"path":{"type":"string"},"owner":{"type":"string"},"reason":{"type":"string"},"expires":{"type":"string","format":"date-time"}}}}}}`
+
+const advisoriesSchemaDoc = `{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"Ajax Advisory Snapshot","type":"object","required":["schema_version","expires","entries"],"additionalProperties":false,"properties":{"schema_version":{"const":1},"expires":{"type":"string","format":"date-time"},"entries":{"type":"array","items":{"type":"object","required":["module","version"],"additionalProperties":false,"properties":{"module":{"type":"string"},"version":{"type":"string"}}}}}}`
+
+func resourceDefinitions() []resourceDefinition {
+	return []resourceDefinition{
+		{
+			URI:         policySchemaURI,
+			Name:        "Ajax Trusted Policy Schema",
+			Description: "JSON Schema for operator-trusted .ajax/trusted-policy.json exception files.",
+			MimeType:    "application/schema+json",
+		},
+		{
+			URI:         advisoriesSchemaURI,
+			Name:        "Ajax Advisory Snapshot Schema",
+			Description: "JSON Schema for operator-trusted advisories.json snapshots.",
+			MimeType:    "application/schema+json",
+		},
+	}
+}
+
+func (s *server) readResource(id json.RawMessage, params json.RawMessage) error {
+	var p struct {
+		URI string `json:"uri"`
+	}
+	if len(bytes.TrimSpace(params)) == 0 || json.Unmarshal(params, &p) != nil || p.URI == "" {
+		return s.writeError(id, codeInvalidParams, "resource uri is required")
+	}
+	switch p.URI {
+	case policySchemaURI:
+		return s.writeResult(id, resourceReadResult{Contents: []resourceContent{{URI: policySchemaURI, MimeType: "application/schema+json", Text: policySchemaDoc}}})
+	case advisoriesSchemaURI:
+		return s.writeResult(id, resourceReadResult{Contents: []resourceContent{{URI: advisoriesSchemaURI, MimeType: "application/schema+json", Text: advisoriesSchemaDoc}}})
+	default:
+		return s.writeError(id, codeInvalidParams, "unknown resource uri")
+	}
+}
+
+func promptDefinitions() []promptDefinition {
+	return []promptDefinition{
+		{
+			Name:        "triage-ajax-report",
+			Description: "Guide for triaging pass, blocked, and incomplete Ajax gate reports without weakening security boundaries.",
+		},
+	}
+}
+
+func (s *server) getPrompt(id json.RawMessage, params json.RawMessage) error {
+	var p struct {
+		Name string `json:"name"`
+	}
+	if len(bytes.TrimSpace(params)) == 0 || json.Unmarshal(params, &p) != nil || p.Name == "" {
+		return s.writeError(id, codeInvalidParams, "prompt name is required")
+	}
+	if p.Name != "triage-ajax-report" {
+		return s.writeError(id, codeInvalidParams, "unknown prompt")
+	}
+	return s.writeResult(id, promptGetResult{
+		Description: "How to triage an Ajax security gate report.",
+		Messages: []promptMessage{
+			{
+				Role: "user",
+				Content: textContent{
+					Type: "text",
+					Text: "Review the Ajax JSON report:\n1. If verdict is 'incomplete', inspect coverage entries with status != 'complete' and != 'not_applicable' (e.g., missing advisory snapshot or unsupported syntax) and resolve the coverage gap before treating the change as safe.\n2. If verdict is 'blocked', prioritize findings with origin='introduced' and disposition='blocking' first, applying each finding's remediation.\n3. Never commit or echo secret values; rotate any real credentials that matched.",
+				},
+			},
+		},
+	})
 }
